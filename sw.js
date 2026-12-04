@@ -1,7 +1,8 @@
-// Офлайн-кэш оболочки приложения. При изменении файлов увеличивай VERSION.
-const VERSION = "hrum-66";
+// Офлайн-кэш оболочки приложения.
+importScripts("release.js");
+const VERSION = `hrum-${HRUM_RELEASE.version}`;
 const SHELL = [
-  "./", "index.html", "styles.css", "app.js", "products.js", "perekrestok.js", "globus.js", "vkusvill.js", "dodo.js", "alcohol.js", "prices.js", "basket.js", "manifest.webmanifest",
+  "./", "index.html", "styles.css", "release.js", "app.js", "products.js", "perekrestok.js", "globus.js", "vkusvill.js", "dodo.js", "alcohol.js", "prices.js", "basket.js", "manifest.webmanifest",
   "vendor/html5-qrcode.min.js", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/author.png",
   "fonts.css", "fonts/comfortaa-cyrillic-0.woff2", "fonts/comfortaa-latin-1.woff2", "fonts/nunito-cyrillic-2.woff2", "fonts/nunito-latin-3.woff2", "fonts/onest-cyrillic-4.woff2", "fonts/onest-latin-5.woff2", "fonts/unbounded-cyrillic-6.woff2", "fonts/unbounded-latin-7.woff2",
 ];

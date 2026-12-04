@@ -79,6 +79,16 @@ function toast(text) {
   toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
 }
 
+function announceRelease() {
+  const key = "hrum-seen-version";
+  try {
+    if (Number(localStorage.getItem(key)) >= HRUM_RELEASE.version) return;
+    if (S.profile && (!$("#sheet").hidden || !$("#toast").hidden)) return;
+    localStorage.setItem(key, HRUM_RELEASE.version);
+    if (S.profile) toast(`Хрум обновился до версии ${HRUM_RELEASE.version}. ${HRUM_RELEASE.notes}`);
+  } catch (e) { /* хранилище недоступно */ }
+}
+
 /* ================= Платформа ================= */
 
 const IS_STANDALONE = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -1007,14 +1017,12 @@ function viewProfile() {
     </div>
     <button class="btn ghost" data-a="install">Установить на главный экран</button>
     <button class="btn danger" data-a="askReset">Стереть все данные</button>
-    <p class="muted small" id="appVer" style="text-align:center"></p>`;
+    <section class="card" aria-labelledby="releaseTitle">
+      <h2 id="releaseTitle">Что нового · Версия ${HRUM_RELEASE.version}</h2>
+      <p class="muted small">${esc(HRUM_RELEASE.notes)}</p>
+    </section>`;
 }
 function mountProfile() {
-  // номер версии — чтобы видеть, дошло ли обновление (это имя кэша из sw.js)
-  if (window.caches) caches.keys().then(k => {
-    const v = k.filter(x => x.startsWith("hrum-")).map(x => +x.slice(5)).sort((a, b) => b - a)[0];
-    if (v && $("#appVer")) $("#appVer").textContent = `Версия ${v}`;
-  }).catch(() => {});
   $("#importFile").addEventListener("change", async e => {
     const file = e.target.files[0];
     if (!file) return;
@@ -2490,6 +2498,7 @@ function render() {
     history.replaceState(history.state, "", location.pathname);
     if (data) incomingRecipeSheet(data); else toast("Ссылка на рецепт повреждена");
   }
+  announceRelease();
   syncBackGuard();
 }
 
