@@ -35,6 +35,7 @@ const WHOLE = ["b1", "b61", "b63", "b64", "b62", "b65", "b66", "b11", "b68"]; //
 const VEGGIES = ["b47", "b67"];
 const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
 const WEEKDAYS = ["воскресенье", "понедельник", "вторник", "среда", "четверг", "пятница", "суббота"];
+const MONTH_LABEL = new Intl.DateTimeFormat("ru", { month: "long" });
 
 /* ================= Утилиты ================= */
 
@@ -542,6 +543,7 @@ async function fetchOFF(code) {
 const ICONS = {
   cake: '<path d="M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M5 16c2 1.5 3.5 1.5 5 0s3.5-1.5 5 0 3.5 1.5 4 0M12 12V8M12 5.5c.8-.8.8-1.7 0-2.5-.8.8-.8 1.7 0 2.5z"/>',
   diary: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h2m4 0h2"/>',
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
   scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M11 8v8M14 8v8M17 8v8"/>',
   chart: '<path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/>',
@@ -566,6 +568,88 @@ function renderTabs() {
 }
 
 /* ================= Экран: дневник ================= */
+
+function diaryCalendarSheet(search = false) {
+  const month = parseDay(ui.day.slice(0, 7) + "-01");
+  openSheet(`<div class="top">
+      <h2 id="diaryCalendarTitle">Календарь дневника</h2>
+      <button class="icon-btn" data-a="closeSheet" aria-label="Закрыть календарь">×</button>
+    </div>
+    <input id="diarySearch" class="input" type="search" aria-label="Поиск блюда в дневнике"
+      placeholder="Поиск блюда в дневнике" autocomplete="off">
+    <div class="calendar-nav">
+      <button class="icon-btn" id="calendarPrev" aria-label="Предыдущий месяц">‹</button>
+      <strong id="calendarMonth" aria-live="polite"></strong>
+      <button class="icon-btn" id="calendarNext" aria-label="Следующий месяц">›</button>
+      <button class="chip" data-a="openDiaryDay" data-day="${dayKey()}">Сегодня</button>
+    </div>
+    <div class="calendar-grid" id="calendarDays"></div>
+    <p class="calendar-legend muted small" id="calendarLegend" role="status"></p>
+    <div class="list" id="diaryMatches" hidden></div>`, search);
+  const input = $("#diarySearch");
+  const dates = Object.keys(S.entries).filter(day => /^\d{4}-\d{2}-\d{2}$/.test(day) && S.entries[day]?.length).sort().reverse();
+  const latest = shiftDay(dayKey(), PLAN_DAYS);
+  const lastMonth = dates[0] > latest ? dates[0] : latest;
+  let matches = new Map();
+  $(".sheet-panel").setAttribute("aria-labelledby", "diaryCalendarTitle");
+
+  function drawMonth() {
+    const today = dayKey();
+    const year = month.getFullYear(), index = month.getMonth();
+    const offset = (month.getDay() + 6) % 7;
+    const count = new Date(year, index + 1, 0).getDate();
+    $("#calendarMonth").textContent = MONTH_LABEL.format(month) + " " + year;
+    $("#calendarNext").disabled = dayKey(new Date(year, index + 1, 1)) > lastMonth;
+    $("#calendarDays").innerHTML = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
+      .map(label => `<span class="calendar-weekday">${label}</span>`).join("")
+      + '<span aria-hidden="true"></span>'.repeat(offset)
+      + Array.from({ length: count }, (_, i) => {
+        const day = dayKey(new Date(year, index, i + 1));
+        const marked = matches.has(day);
+        const label = `${daySub(day)} ${year}${marked ? (input.value.trim() ? ", найдено блюдо" : ", есть записи") : ""}`;
+        return `<button class="calendar-day${marked ? " marked" : ""}" data-a="openDiaryDay"
+          data-day="${day}" aria-label="${label}" aria-pressed="${day === ui.day}"
+          ${day === today ? 'aria-current="date"' : ""} ${day > latest && !S.entries[day]?.length ? "disabled" : ""}>${i + 1}</button>`;
+      }).join("");
+  }
+
+  function updateSearch() {
+    const query = norm(input.value);
+    const words = query.split(/\s+/);
+    matches = new Map();
+    for (const day of dates) {
+      const entries = query ? S.entries[day].filter(e => {
+        const name = norm(e.name ?? "");
+        return words.every(word => name.includes(word));
+      }) : S.entries[day];
+      if (entries.length) matches.set(day, entries);
+    }
+    if (query && matches.size && ![...matches.keys()].some(day => day.startsWith(dayKey(month).slice(0, 7)))) {
+      const first = parseDay(matches.keys().next().value);
+      month.setFullYear(first.getFullYear(), first.getMonth(), 1);
+    }
+
+    $("#calendarLegend").textContent = query
+      ? matches.size ? "Точками отмечены дни с совпадениями" : "Блюда не найдены"
+      : "Точками отмечены дни с записями";
+    const results = $("#diaryMatches");
+    results.hidden = !query;
+    results.innerHTML = query ? [...matches].map(([day, entries]) => {
+      const names = [...new Set(entries.map(e => e.name))];
+      return `<button class="prod diary-match" data-a="openDiaryDay" data-day="${day}">
+        <b>${daySub(day)} ${parseDay(day).getFullYear()}</b>
+        <span class="m">${names.map(esc).join(" · ")}</span></button>`;
+    }).join("") : "";
+    drawMonth();
+  }
+
+  $("#calendarPrev").onclick = () => { month.setMonth(month.getMonth() - 1); drawMonth(); };
+  $("#calendarNext").onclick = () => { month.setMonth(month.getMonth() + 1); drawMonth(); };
+  input.addEventListener("input", updateSearch);
+  updateSearch();
+  if (search) input.focus();
+  else $("#sheetBody .top button").focus({ preventScroll: true });
+}
 
 function viewDiary() {
   const d = dayData(ui.day);
@@ -611,12 +695,16 @@ function viewDiary() {
       <span class="p">−${r0(w.kcal)}</span></button>`).join("");
 
   return `
-  <header class="top">
+  <header class="top diary-top">
     <div class="day">
       <button class="icon-btn" data-a="prevDay" aria-label="Предыдущий день">‹</button>
-      <div data-a="toToday"><h1>${dayTitle(ui.day)}</h1><small>${isToday ? daySub(ui.day) : daySub(ui.day) + " · к сегодня ↩"}</small></div>
+      <h1><button class="day-picker" data-a="diaryCalendar" aria-haspopup="dialog">
+        <span>${dayTitle(ui.day)} ${icon("calendar", 17)}</span>
+        <small>${daySub(ui.day)}${ui.day.slice(0, 4) === dayKey().slice(0, 4) ? "" : " " + ui.day.slice(0, 4)}</small>
+      </button></h1>
       <button class="icon-btn" data-a="nextDay" aria-label="Следующий день" ${isLast ? "disabled" : ""}>›</button>
     </div>
+    <button class="icon-btn diary-search-btn" data-a="diarySearch" aria-label="Поиск блюда в дневнике" aria-haspopup="dialog">${icon("search")}</button>
     <div class="brand"><img src="icons/icon-192.png" alt="">хрум</div>
   </header>
   ${installCard()}
@@ -1055,13 +1143,17 @@ function openSheet(html, tall = false) {
 }
 // Закрывает сразу (синхронно), чтобы следующий openSheet не стёрся; камера гасится в фоне
 function closeSheet() {
+  const calendar = $("#diaryCalendarTitle");
+  const search = calendar && $(".sheet-panel").classList.contains("tall");
   ui.scanTarget = null;
   stopScanner();
   $("#sheet").hidden = true;
   $("#sheetBody").innerHTML = "";
+  $(".sheet-panel").removeAttribute("aria-labelledby");
   document.body.style.overflow = "";
   if (ui.view !== "setup") ui.onPick = null;
   syncBackGuard();
+  if (calendar) $(search ? ".diary-search-btn" : ".day-picker")?.focus({ preventScroll: true });
 }
 
 function addFoodSheet(meal) {
@@ -1151,13 +1243,17 @@ function gramsSheet(p, meal, entry) {
 
 // День записи: неделя назад (забыл записать) … PLAN_DAYS вперёд (планирую)
 function dayChips(sel) {
-  const t = dayKey(), out = [];
+  const t = dayKey(), days = [];
+  const chip = (k, label) => `<button class="chip" data-a="pick" data-val="${k}" aria-pressed="${k === sel}">${label}</button>`;
   for (let n = -7; n <= PLAN_DAYS; n++) {
     const k = shiftDay(t, n), d = parseDay(k);
     const label = Math.abs(n) <= 1 ? dayTitle(k) : `${["вс", "пн", "вт", "ср", "чт", "пт", "сб"][d.getDay()]} ${d.getDate()}`;
-    out.push(`<button class="chip" data-a="pick" data-val="${k}" aria-pressed="${k === sel}">${label}</button>`);
+    days.push(chip(k, label));
   }
-  return out.join("");
+  const selected = chip(sel, `${dayTitle(sel)} ${parseDay(sel).getFullYear()}`);
+  if (sel < shiftDay(t, -7)) days.unshift(selected);
+  if (sel > shiftDay(t, PLAN_DAYS)) days.push(selected);
+  return days.join("");
 }
 
 // Общий продукт на двоих (селёдка 200 г на ужин): вес делится пропорционально дневным нормам,
@@ -1809,7 +1905,15 @@ const actions = {
   tab(el) { ui.view = el.dataset.v; if (ui.view === "diary") ui.day = ui.day || dayKey(); render(); window.scrollTo(0, 0); },
   prevDay() { ui.day = shiftDay(ui.day, -1); render(); },
   nextDay() { if (ui.day < shiftDay(dayKey(), PLAN_DAYS)) { ui.day = shiftDay(ui.day, 1); render(); } },
-  toToday() { if (ui.day !== dayKey()) { ui.day = dayKey(); render(); } },
+  diaryCalendar() { diaryCalendarSheet(); },
+  diarySearch() { diaryCalendarSheet(true); },
+  openDiaryDay(el) {
+    ui.day = el.dataset.day;
+    closeSheet();
+    render();
+    window.scrollTo(0, 0);
+    $("[data-a=diaryCalendar]").focus({ preventScroll: true });
+  },
   closeSheet() { closeSheet(); },
   pick(el) {
     el.parentElement.querySelectorAll("[data-a=pick]").forEach(b => b.setAttribute("aria-pressed", b === el));

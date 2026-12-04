@@ -76,6 +76,18 @@ h2 { font-weight: 500; font-size: 17px; margin: 0; }
 }
 .icon-btn:hover { background: var(--surface); color: var(--ink); }
 .icon-btn:disabled { opacity: .3; cursor: default; background: transparent; }
+.day .icon-btn, .diary-search-btn { flex: none; }
+.day-picker {
+  border: 0; border-radius: 10px; background: transparent; padding: 2px 4px; text-align: left;
+}
+.day-picker > span { display: flex; align-items: center; gap: 6px; }
+.day-picker svg { flex: none; color: var(--accent); }
+.day-picker small { font-family: var(--body); font-weight: 400; }
+.diary-search-btn { color: var(--accent); }
+@media (max-width: 360px) {
+  .day .icon-btn { width: 30px; }
+  .diary-top .brand { display: none; }
+}
 
 /* ---------- Карточки ---------- */
 .card { background: var(--surface); border-radius: 20px; padding: 16px; }
@@ -208,6 +220,28 @@ h2 { font-weight: 500; font-size: 17px; margin: 0; }
 .prod .k { font-weight: 600; }
 .prod .m { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
 .tag { font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 6px; margin-left: 6px; vertical-align: 1px; }
+
+/* ---------- Календарь дневника ---------- */
+.calendar-nav { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 4px; }
+.calendar-nav strong { text-align: center; }
+.calendar-nav strong::first-letter { text-transform: uppercase; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
+.calendar-weekday { color: var(--muted); font-size: 13px; }
+.calendar-day {
+  position: relative; min-height: 42px; padding: 0; border: 1px solid transparent;
+  border-radius: 10px; background: var(--surface);
+}
+.calendar-day[aria-current="date"] { border-color: var(--accent); }
+.calendar-day[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.calendar-day:disabled { opacity: .35; cursor: default; }
+.calendar-day.marked::after {
+  content: ""; position: absolute; bottom: 4px; left: calc(50% - 2.5px);
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+}
+.calendar-day[aria-pressed="true"]::after { background: currentColor; }
+.calendar-legend { margin: 0; }
+.diary-match b { grid-column: 1 / -1; }
+.diary-match .m { overflow-wrap: anywhere; }
 
 /* ---------- Лист снизу ---------- */
 .sheet { position: fixed; inset: 0; z-index: 20; }
